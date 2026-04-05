@@ -1,0 +1,12 @@
+{
+  "name": "City of Sydney - DCP",
+  "source": "web",
+  "input_type": "load_state",
+  "connector_specific_config": {
+    "base_url": "https://www.cityofsydney.nsw.gov.au/planning-development/development-applications",
+    "web_connector_type": "recursive",
+    "max_pages": 50
+  },
+  "refresh_freq": 604800,
+  "document_sets": ["council_dcps"]
+}

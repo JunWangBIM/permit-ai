@@ -1,0 +1,12 @@
+{
+  "name": "Northern Beaches Council - LEP/DCP",
+  "source": "web",
+  "input_type": "load_state",
+  "connector_specific_config": {
+    "base_url": "https://www.northernbeaches.nsw.gov.au/services/planning-and-building",
+    "web_connector_type": "recursive",
+    "max_pages": 50
+  },
+  "refresh_freq": 604800,
+  "document_sets": ["council_dcps"]
+}

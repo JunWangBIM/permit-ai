@@ -1,0 +1,90 @@
+version: "3.8"
+
+services:
+  # Onyx RAG Engine
+  onyx:
+    image: danswer/danswer-backend:latest
+    container_name: nsw-permit-onyx
+    ports:
+      - "3000:8080"
+    environment:
+      - AUTH_TYPE=disabled
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-onyx}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-onyx}
+      - POSTGRES_DB=${POSTGRES_DB:-onyx}
+    volumes:
+      - onyx_data:/home/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: nsw-permit-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-onyx}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-onyx}
+      - POSTGRES_DB=${POSTGRES_DB:-onyx}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-onyx}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Redis Queue
+  redis:
+    image: redis:7-alpine
+    container_name: nsw-permit-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # FastAPI Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: nsw-permit-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-onyx}:${POSTGRES_PASSWORD:-onyx}@postgres:5432/nsw_permit_ai
+      - REDIS_URL=redis://redis:6379
+      - ONYX_API_URL=http://onyx:8080
+      - ONYX_API_KEY=${ONYX_API_KEY:-}
+      - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - ./backend:/app
+      - permit_docs:/app/permit_docs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  onyx_data:
+  postgres_data:
+  redis_data:
+  permit_docs:

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.env
+*.db
+/permit_docs/
+/tmp/
+.pytest_cache/
+.mypy_cache/
+*.docx
+*.pdf
+node_modules/
+.DS_Store
+.claude/launch.json

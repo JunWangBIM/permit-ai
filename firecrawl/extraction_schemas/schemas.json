@@ -1,0 +1,64 @@
+{
+  "council_dcp": {
+    "description": "Extract planning controls from NSW Council DCP/LEP pages",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "council_name": { "type": "string" },
+        "document_type": { "type": "string", "enum": ["LEP", "DCP", "SEPP"] },
+        "zone": { "type": "string" },
+        "height_limit_m": { "type": "number" },
+        "floor_space_ratio": { "type": "number" },
+        "min_lot_size_m2": { "type": "number" },
+        "front_setback_m": { "type": "number" },
+        "side_setback_m": { "type": "number" },
+        "rear_setback_m": { "type": "number" },
+        "car_parking_spaces": { "type": "string" },
+        "landscaping_min_pct": { "type": "number" },
+        "last_amended": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    }
+  },
+
+  "planning_notice": {
+    "description": "Extract planning amendment notices and policy updates",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "notice_type": { "type": "string" },
+        "title": { "type": "string" },
+        "date_published": { "type": "string" },
+        "date_effective": { "type": "string" },
+        "affected_areas": { "type": "array", "items": { "type": "string" } },
+        "affected_permit_types": { "type": "array", "items": { "type": "string" } },
+        "summary": { "type": "string" },
+        "key_changes": { "type": "array", "items": { "type": "string" } },
+        "public_exhibition_end": { "type": "string" },
+        "contact_url": { "type": "string" }
+      }
+    }
+  },
+
+  "permit_status": {
+    "description": "Extract permit application status from NSW Planning Portal or Council tracker",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "reference_number": { "type": "string" },
+        "application_type": { "type": "string" },
+        "address": { "type": "string" },
+        "description": { "type": "string" },
+        "applicant": { "type": "string" },
+        "status": { "type": "string" },
+        "lodgement_date": { "type": "string" },
+        "days_elapsed": { "type": "number" },
+        "target_determination_date": { "type": "string" },
+        "outstanding_items": { "type": "array", "items": { "type": "string" } },
+        "last_updated": { "type": "string" },
+        "council_officer": { "type": "string" },
+        "council_officer_email": { "type": "string" }
+      }
+    }
+  }
+}

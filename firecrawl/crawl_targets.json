@@ -1,0 +1,31 @@
+{
+  "priority_tier_1": {
+    "description": "NSW State Level — crawl daily",
+    "urls": [
+      "https://www.planningportal.nsw.gov.au",
+      "https://www.legislation.nsw.gov.au/view/whole/html/inforce/current/act-1979-203",
+      "https://www.dpie.nsw.gov.au/housing-and-property/sepp-housing-2021",
+      "https://www.basix.nsw.gov.au",
+      "https://www.planning.nsw.gov.au/policy-and-legislation/exempt-and-complying-development"
+    ]
+  },
+  "priority_tier_2": {
+    "description": "Council DCP/LEP pages — crawl weekly",
+    "urls": [
+      "https://www.cityofsydney.nsw.gov.au/planning-development/development-applications",
+      "https://www.cityofparramatta.nsw.gov.au/planning-development",
+      "https://www.innerwest.nsw.gov.au/build/development-applications",
+      "https://www.northernbeaches.nsw.gov.au/services/planning-and-building",
+      "https://www.cumberland.nsw.gov.au/planning-development",
+      "https://www.blacktown.nsw.gov.au/Planning-and-development",
+      "https://www.waverley.nsw.gov.au/council/building_and_development",
+      "https://www.mosman.nsw.gov.au/development"
+    ]
+  },
+  "permit_status_templates": {
+    "description": "Per-project permit status tracking — crawl daily for active projects",
+    "urls": [
+      "https://www.planningportal.nsw.gov.au/track-application/{reference_number}"
+    ]
+  }
+}

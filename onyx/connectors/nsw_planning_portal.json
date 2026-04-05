@@ -1,0 +1,12 @@
+{
+  "name": "NSW Planning Portal",
+  "source": "web",
+  "input_type": "load_state",
+  "connector_specific_config": {
+    "base_url": "https://www.planningportal.nsw.gov.au",
+    "web_connector_type": "recursive",
+    "max_pages": 100
+  },
+  "refresh_freq": 86400,
+  "document_sets": ["nsw_planning_law"]
+}

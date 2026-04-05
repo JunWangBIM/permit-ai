@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NSW Permit AI — Development Approval Assistant</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #1a2332;
+      --blue: #2563eb;
+      --blue-light: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f0f4f8; }
+    .nav-active { border-bottom: 3px solid #3b82f6; color: #2563eb; font-weight: 600; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-gray { background: #f3f4f6; color: #374151; }
+    .btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: none; font-size: 0.9rem; }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #f3f4f6; color: #374151; }
+    .btn-secondary:hover { background: #e5e7eb; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-success:hover { background: #059669; }
+    .btn-sm { padding: 6px 14px; font-size: 0.8rem; }
+    .input { width: 100%; padding: 10px 14px; border: 1.5px solid #d1d5db; border-radius: 8px; font-size: 0.9rem; transition: border-color 0.15s; }
+    .input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+    select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E"); background-position: right 10px center; background-repeat: no-repeat; background-size: 16px; }
+    .timeline-step { position: relative; padding-left: 28px; padding-bottom: 20px; border-left: 2px solid #e5e7eb; }
+    .timeline-step:last-child { border-left: 2px solid transparent; }
+    .timeline-dot { position: absolute; left: -8px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #3b82f6; border: 2px solid white; box-shadow: 0 0 0 2px #3b82f6; }
+    .risk-flag { border-left: 4px solid; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-bottom: 8px; }
+    .risk-high { border-color: #ef4444; background: #fef2f2; }
+    .risk-medium { border-color: #f59e0b; background: #fffbeb; }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #e5e7eb; border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.8); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .hero-gradient { background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); }
+    .permit-card { border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 16px; transition: border-color 0.15s; }
+    .permit-card:hover { border-color: #3b82f6; }
+    .tab { padding: 10px 20px; cursor: pointer; border-bottom: 2px solid transparent; color: #6b7280; font-weight: 500; }
+    .tab:hover { color: #374151; }
+    .tab-active { border-bottom-color: #2563eb; color: #2563eb; font-weight: 600; }
+    .checkbox-toggle { position: relative; width: 44px; height: 24px; background: #d1d5db; border-radius: 12px; cursor: pointer; transition: background 0.2s; }
+    .checkbox-toggle.active { background: #2563eb; }
+    .checkbox-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: transform 0.2s; }
+    .checkbox-toggle.active::after { transform: translateX(20px); }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="hero-gradient text-white shadow-lg">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="text-2xl">&#127959;</div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">NSW Permit AI</h1>
+        <p class="text-blue-200 text-xs">AI-Powered Development Approval Assistant</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-2">
+      <span id="llm-status" class="text-xs px-3 py-1 rounded-full bg-blue-800 text-blue-200">Checking LLM...</span>
+      <span id="api-status" class="text-xs px-3 py-1 rounded-full bg-blue-800 text-blue-200">Connecting...</span>
+    </div>
+  </div>
+  <nav class="max-w-7xl mx-auto px-6 flex space-x-1">
+    <button onclick="showPage('dashboard')" id="nav-dashboard" class="px-4 py-3 text-sm text-blue-100 hover:text-white transition nav-active">Dashboard</button>
+    <button onclick="showPage('new-project')" id="nav-new-project" class="px-4 py-3 text-sm text-blue-100 hover:text-white transition">New Project</button>
+    <button onclick="showPage('monitoring')" id="nav-monitoring" class="px-4 py-3 text-sm text-blue-100 hover:text-white transition">Monitoring</button>
+  </nav>
+</header>
+
+<!-- Loading Overlay -->
+<div id="loading" class="loading-overlay" style="display:none">
+  <div class="text-center">
+    <div class="spinner" style="width:40px;height:40px;border-width:4px;"></div>
+    <p id="loading-text" class="mt-4 text-gray-600 font-medium">Processing...</p>
+  </div>
+</div>
+
+<main class="max-w-7xl mx-auto px-6 py-8">
+
+<!-- ════════════════════ DASHBOARD PAGE ════════════════════ -->
+<section id="page-dashboard" class="fade-in">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Projects</h2>
+      <p class="text-gray-500 text-sm mt-1">Manage your NSW development projects and permits</p>
+    </div>
+    <button onclick="showPage('new-project')" class="btn btn-primary">+ New Project</button>
+  </div>
+
+  <div id="projects-empty" class="card p-12 text-center" style="display:none">
+    <div class="text-5xl mb-4">&#128204;</div>
+    <h3 class="text-lg font-semibold text-gray-700 mb-2">No projects yet</h3>
+    <p class="text-gray-500 mb-6">Create your first project to get started with permit assessment</p>
+    <button onclick="showPage('new-project')" class="btn btn-primary">Create Your First Project</button>
+  </div>
+
+  <div id="projects-list" class="grid gap-4"></div>
+</section>
+
+<!-- ════════════════════ NEW PROJECT PAGE ════════════════════ -->
+<section id="page-new-project" class="fade-in" style="display:none">
+  <div class="mb-6">
+    <button onclick="showPage('dashboard')" class="text-blue-600 hover:text-blue-800 text-sm font-medium">&larr; Back to Dashboard</button>
+    <h2 class="text-2xl font-bold text-gray-800 mt-2">New Development Project</h2>
+    <p class="text-gray-500 text-sm mt-1">Enter your project details for permit assessment</p>
+  </div>
+
+  <form id="project-form" class="card p-8" onsubmit="createProject(event)">
+    <!-- Basic Info -->
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Project Details</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Project Name *</label>
+        <input type="text" name="name" class="input" placeholder="e.g. Parramatta Dual Occupancy" required>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Address</label>
+        <input type="text" name="address" class="input" placeholder="e.g. 15 Acacia Street, Parramatta NSW 2150">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Council *</label>
+        <select name="council" class="input" required>
+          <option value="">Select Council...</option>
+          <option value="City of Sydney">City of Sydney</option>
+          <option value="City of Parramatta">City of Parramatta</option>
+          <option value="Inner West">Inner West</option>
+          <option value="Northern Beaches">Northern Beaches</option>
+          <option value="Cumberland">Cumberland</option>
+          <option value="Blacktown">Blacktown</option>
+          <option value="Waverley">Waverley</option>
+          <option value="Mosman">Mosman</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Zoning *</label>
+        <select name="zoning" class="input" required>
+          <option value="">Select Zone...</option>
+          <option value="R1">R1 — General Residential</option>
+          <option value="R2">R2 — Low Density Residential</option>
+          <option value="R3">R3 — Medium Density Residential</option>
+          <option value="R4">R4 — High Density Residential</option>
+          <option value="B1">B1 — Neighbourhood Centre</option>
+          <option value="B2">B2 — Local Centre</option>
+          <option value="B4">B4 — Mixed Use</option>
+          <option value="IN1">IN1 — General Industrial</option>
+          <option value="E1">E1 — National Parks</option>
+          <option value="E2">E2 — Environmental Conservation</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Project Type *</label>
+        <select name="project_type" class="input" required>
+          <option value="">Select Type...</option>
+          <option value="dual_occupancy">Dual Occupancy</option>
+          <option value="secondary_dwelling">Secondary Dwelling (Granny Flat)</option>
+          <option value="residential_flat">Residential Flat Building</option>
+          <option value="townhouse">Townhouse</option>
+          <option value="commercial">Commercial</option>
+          <option value="mixed_use">Mixed Use</option>
+          <option value="industrial">Industrial</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Development Type *</label>
+        <select name="development_type" class="input" required>
+          <option value="new_build">New Build</option>
+          <option value="renovation">Renovation / Addition</option>
+          <option value="change_of_use">Change of Use</option>
+          <option value="subdivision">Subdivision</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Lot/DP</label>
+        <input type="text" name="lot_dp" class="input" placeholder="e.g. Lot 1 DP 123456">
+      </div>
+    </div>
+
+    <!-- Dimensions -->
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Dimensions</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Site Area (m&sup2;)</label>
+        <input type="number" name="site_area_m2" class="input" placeholder="650" step="0.1">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">GFA (m&sup2;)</label>
+        <input type="number" name="gross_floor_area_m2" class="input" placeholder="350" step="0.1">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Height (m)</label>
+        <input type="number" name="height_m" class="input" placeholder="7.5" step="0.1">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Storeys</label>
+        <input type="number" name="storeys" class="input" placeholder="2">
+      </div>
+    </div>
+
+    <!-- Site Constraints -->
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Site Constraints</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_heritage_area" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Heritage Area</span>
+      </label>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_bushfire_zone" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Bushfire Prone</span>
+      </label>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_flood_zone" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Flood Zone</span>
+      </label>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_coastal" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Coastal</span>
+      </label>
+    </div>
+
+    <!-- Additional -->
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Additional Information</h3>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Previous Land Use</label>
+        <select name="prev_land_use" class="input">
+          <option value="residential">Residential</option>
+          <option value="commercial">Commercial</option>
+          <option value="industrial">Industrial</option>
+          <option value="agricultural">Agricultural</option>
+          <option value="vacant">Vacant Land</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Vehicle Movements/Day</label>
+        <input type="number" name="veh_movements_per_day" class="input" placeholder="20" value="20">
+      </div>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300 self-end">
+        <input type="checkbox" name="near_noise_source" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Near Noise Source</span>
+      </label>
+    </div>
+
+    <div class="flex space-x-3">
+      <button type="submit" class="btn btn-primary text-base px-8">Create Project &amp; Run Assessment</button>
+      <button type="button" onclick="showPage('dashboard')" class="btn btn-secondary">Cancel</button>
+    </div>
+  </form>
+</section>
+
+<!-- ════════════════════ PROJECT DETAIL PAGE ════════════════════ -->
+<section id="page-project" class="fade-in" style="display:none">
+  <div class="mb-6">
+    <button onclick="showPage('dashboard')" class="text-blue-600 hover:text-blue-800 text-sm font-medium">&larr; Back to Dashboard</button>
+    <div class="flex items-center justify-between mt-2">
+      <div>
+        <h2 id="project-title" class="text-2xl font-bold text-gray-800"></h2>
+        <p id="project-subtitle" class="text-gray-500 text-sm mt-1"></p>
+      </div>
+      <div class="flex space-x-2">
+        <button onclick="runAssessment()" class="btn btn-primary btn-sm">Re-run Assessment</button>
+        <button onclick="generateDocs()" class="btn btn-success btn-sm">Generate Documents</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="flex border-b border-gray-200 mb-6">
+    <button onclick="showProjectTab('assessment')" id="tab-assessment" class="tab tab-active">Permit Assessment</button>
+    <button onclick="showProjectTab('documents')" id="tab-documents" class="tab">Documents</button>
+    <button onclick="showProjectTab('timeline')" id="tab-timeline" class="tab">Timeline</button>
+  </div>
+
+  <!-- Assessment Tab -->
+  <div id="panel-assessment" class="fade-in">
+    <div id="assessment-empty" class="card p-8 text-center">
+      <div class="text-4xl mb-3">&#128269;</div>
+      <p class="text-gray-500">Click "Re-run Assessment" to analyse this project's permit requirements</p>
+    </div>
+    <div id="assessment-results" style="display:none">
+      <!-- Pathway recommendation -->
+      <div id="pathway-card" class="card p-6 mb-4"></div>
+
+      <!-- Required permits -->
+      <div class="card p-6 mb-4">
+        <h3 class="font-semibold text-gray-800 mb-4">Required Permits</h3>
+        <div id="required-permits" class="grid gap-3"></div>
+      </div>
+
+      <!-- Risk flags -->
+      <div id="risk-section" class="card p-6 mb-4" style="display:none">
+        <h3 class="font-semibold text-gray-800 mb-4">Risk Flags</h3>
+        <div id="risk-flags"></div>
+      </div>
+
+      <!-- Conditional -->
+      <div id="conditional-section" class="card p-6 mb-4" style="display:none">
+        <h3 class="font-semibold text-gray-800 mb-4">Conditional / Not Required</h3>
+        <div id="conditional-permits"></div>
+      </div>
+
+      <!-- CDC Eligibility -->
+      <div id="cdc-card" class="card p-6 mb-4"></div>
+
+      <!-- Disclaimer -->
+      <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+        <strong>Disclaimer:</strong> This assessment is AI-generated guidance based on publicly available NSW planning legislation and Council policies. It is not legal or planning advice. Always verify with your Council and engage a registered town planner before lodging.
+      </div>
+    </div>
+  </div>
+
+  <!-- Documents Tab -->
+  <div id="panel-documents" style="display:none" class="fade-in">
+    <div id="docs-empty" class="card p-8 text-center">
+      <div class="text-4xl mb-3">&#128196;</div>
+      <p class="text-gray-500 mb-4">No documents generated yet</p>
+      <button onclick="generateDocs()" class="btn btn-success">Generate Document Package</button>
+    </div>
+    <div id="docs-list" class="grid gap-3" style="display:none"></div>
+  </div>
+
+  <!-- Timeline Tab -->
+  <div id="panel-timeline" style="display:none" class="fade-in">
+    <div id="timeline-content" class="card p-6">
+      <p class="text-gray-500 text-center">Run an assessment first to see the project timeline</p>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════ MONITORING PAGE ════════════════════ -->
+<section id="page-monitoring" class="fade-in" style="display:none">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Regulatory Monitoring</h2>
+      <p class="text-gray-500 text-sm mt-1">Track changes to NSW planning legislation and Council policies</p>
+    </div>
+    <button onclick="forceMonitorCheck()" class="btn btn-primary btn-sm">Check Now</button>
+  </div>
+
+  <div id="monitor-status" class="card p-6 mb-6"></div>
+
+  <div class="card p-6">
+    <h3 class="font-semibold text-gray-800 mb-4">Recent Changes</h3>
+    <div id="monitor-changes">
+      <p class="text-gray-500 text-center py-4">No regulatory changes detected yet</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- Footer -->
+<footer class="border-t border-gray-200 mt-12 py-6">
+  <div class="max-w-7xl mx-auto px-6 flex items-center justify-between text-xs text-gray-400">
+    <span>NSW Permit AI &mdash; Prototype v0.1</span>
+    <span>AI-generated guidance only &mdash; not legal advice</span>
+  </div>
+</footer>
+
+<script>
+const API = window.location.origin;
+let currentProjectId = null;
+let currentAssessment = null;
+
+// ── Navigation ───────────────────────────────────────────────────────────────
+function showPage(page) {
+  document.querySelectorAll('main > section').forEach(s => s.style.display = 'none');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+  document.getElementById(`page-${page}`).style.display = 'block';
+  const navBtn = document.getElementById(`nav-${page}`);
+  if (navBtn) navBtn.classList.add('nav-active');
+
+  if (page === 'dashboard') loadProjects();
+  if (page === 'monitoring') loadMonitoring();
+}
+
+function showProjectTab(tab) {
+  ['assessment', 'documents', 'timeline'].forEach(t => {
+    document.getElementById(`panel-${t}`).style.display = t === tab ? 'block' : 'none';
+    document.getElementById(`tab-${t}`).classList.toggle('tab-active', t === tab);
+  });
+}
+
+function showLoading(text = 'Processing...') {
+  document.getElementById('loading-text').textContent = text;
+  document.getElementById('loading').style.display = 'flex';
+}
+function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+// ── API Helpers ──────────────────────────────────────────────────────────────
+async function api(path, opts = {}) {
+  const res = await fetch(`${API}${path}`, {
+    headers: { 'Content-Type': 'application/json', ...opts.headers },
+    ...opts,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || 'Request failed');
+  }
+  return res.json();
+}
+
+// ── Health Check ─────────────────────────────────────────────────────────────
+async function checkHealth() {
+  try {
+    const data = await api('/health');
+    const apiEl = document.getElementById('api-status');
+    apiEl.textContent = 'API Online';
+    apiEl.className = 'text-xs px-3 py-1 rounded-full bg-green-800 text-green-100';
+
+    const llmEl = document.getElementById('llm-status');
+    if (data.llm) {
+      const ok = data.llm.status === 'healthy' || data.llm.status === 'configured';
+      llmEl.textContent = `${data.llm.provider}: ${data.llm.model || ''}`;
+      llmEl.className = `text-xs px-3 py-1 rounded-full ${ok ? 'bg-green-800 text-green-100' : 'bg-red-800 text-red-100'}`;
+    }
+  } catch (e) {
+    document.getElementById('api-status').textContent = 'API Offline';
+    document.getElementById('api-status').className = 'text-xs px-3 py-1 rounded-full bg-red-800 text-red-100';
+  }
+}
+
+// ── Projects ─────────────────────────────────────────────────────────────────
+async function loadProjects() {
+  try {
+    const projects = await api('/api/projects');
+    const list = document.getElementById('projects-list');
+    const empty = document.getElementById('projects-empty');
+
+    if (projects.length === 0) {
+      empty.style.display = 'block';
+      list.innerHTML = '';
+      return;
+    }
+    empty.style.display = 'none';
+    list.innerHTML = projects.map(p => `
+      <div class="card p-5 cursor-pointer hover:shadow-md transition" onclick="openProject(${p.id})">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-semibold text-gray-800">${esc(p.name)}</h3>
+            <p class="text-sm text-gray-500 mt-1">${esc(p.address || 'No address')} &middot; ${esc(p.council)} &middot; ${esc(p.zoning)}</p>
+          </div>
+          <div class="flex items-center space-x-3">
+            <span class="badge badge-blue">${esc(p.project_type.replace(/_/g, ' '))}</span>
+            <span class="text-gray-300 text-lg">&rsaquo;</span>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    console.error('Failed to load projects:', e);
+  }
+}
+
+async function createProject(e) {
+  e.preventDefault();
+  const form = e.target;
+  const data = {};
+  new FormData(form).forEach((v, k) => {
+    if (v === '' || v === null) return;
+    if (['is_heritage_area','is_bushfire_zone','is_flood_zone','is_coastal','near_noise_source'].includes(k)) {
+      data[k] = true;
+      return;
+    }
+    if (['gross_floor_area_m2','height_m','site_area_m2'].includes(k)) { data[k] = parseFloat(v); return; }
+    if (['storeys','veh_movements_per_day'].includes(k)) { data[k] = parseInt(v); return; }
+    data[k] = v;
+  });
+  // Ensure booleans default to false
+  ['is_heritage_area','is_bushfire_zone','is_flood_zone','is_coastal','near_noise_source'].forEach(k => {
+    if (!(k in data)) data[k] = false;
+  });
+
+  showLoading('Creating project...');
+  try {
+    const result = await api('/api/projects', { method: 'POST', body: JSON.stringify(data) });
+    currentProjectId = result.id;
+    form.reset();
+    // Auto-run assessment
+    showLoading('Running permit assessment...');
+    await runAssessmentForProject(result.id);
+    hideLoading();
+    openProject(result.id);
+  } catch (e) {
+    hideLoading();
+    alert('Error: ' + e.message);
+  }
+}
+
+async function openProject(id) {
+  currentProjectId = id;
+  showLoading('Loading project...');
+  try {
+    const project = await api(`/api/projects/${id}`);
+    document.getElementById('project-title').textContent = project.name;
+    document.getElementById('project-subtitle').textContent =
+      `${project.address || ''} · ${project.council} · ${project.zoning} · ${project.project_type.replace(/_/g, ' ')}`;
+
+    showPage('project');
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+
+    // Load assessment
+    await runAssessmentForProject(id);
+
+    // Load documents
+    await loadDocuments(id);
+
+    hideLoading();
+  } catch (e) {
+    hideLoading();
+    alert('Error: ' + e.message);
+  }
+}
+
+// ── Assessment ───────────────────────────────────────────────────────────────
+async function runAssessment() {
+  if (!currentProjectId) return;
+  showLoading('Running permit assessment...');
+  try {
+    await runAssessmentForProject(currentProjectId);
+    hideLoading();
+  } catch (e) {
+    hideLoading();
+    alert('Error: ' + e.message);
+  }
+}
+
+async function runAssessmentForProject(id) {
+  const assessment = await api(`/api/projects/${id}/assess`, { method: 'POST' });
+  currentAssessment = assessment;
+  renderAssessment(assessment);
+}
+
+function renderAssessment(a) {
+  document.getElementById('assessment-empty').style.display = 'none';
+  document.getElementById('assessment-results').style.display = 'block';
+
+  // Pathway card
+  const isDA = a.recommended_pathway === 'DA';
+  document.getElementById('pathway-card').innerHTML = `
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="text-sm text-gray-500 mb-1">Recommended Pathway</div>
+        <div class="text-3xl font-bold ${isDA ? 'text-blue-600' : 'text-green-600'}">${a.recommended_pathway}</div>
+        <div class="text-sm text-gray-600 mt-1">${isDA ? 'Development Application' : 'Complying Development Certificate'}</div>
+      </div>
+      <div class="text-right">
+        <div class="text-sm text-gray-500 mb-1">Estimated Assessment Time</div>
+        <div class="text-3xl font-bold text-gray-800">${a.estimated_days} <span class="text-lg font-normal text-gray-500">days</span></div>
+        ${a.council_processing_p80 ? `<div class="text-xs text-gray-400">80th percentile: ${a.council_processing_p80} days</div>` : ''}
+      </div>
+      <div class="text-right">
+        <div class="text-sm text-gray-500 mb-1">Permits Required</div>
+        <div class="text-3xl font-bold text-gray-800">${a.required_permits.length}</div>
+      </div>
+    </div>
+  `;
+
+  // Required permits
+  document.getElementById('required-permits').innerHTML = a.required_permits.map(p => `
+    <div class="permit-card">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="font-semibold text-gray-800">${esc(p.type)}</span>
+          <span class="text-gray-400 mx-2">&mdash;</span>
+          <span class="text-gray-600">${esc(p.description)}</span>
+        </div>
+        <span class="badge badge-blue">${esc(p.authority)}</span>
+      </div>
+      ${p.legislation ? `<div class="text-xs text-gray-400 mt-1">${esc(p.legislation)}</div>` : ''}
+    </div>
+  `).join('');
+
+  // Risk flags
+  const riskEl = document.getElementById('risk-section');
+  if (a.risk_flags && a.risk_flags.length > 0) {
+    riskEl.style.display = 'block';
+    document.getElementById('risk-flags').innerHTML = a.risk_flags.map(r => `
+      <div class="risk-flag risk-${r.severity}">
+        <div class="font-semibold text-sm">${esc(r.category)}</div>
+        <div class="text-sm">${esc(r.description)}</div>
+      </div>
+    `).join('');
+  } else {
+    riskEl.style.display = 'none';
+  }
+
+  // Conditional permits
+  const condEl = document.getElementById('conditional-section');
+  if (a.conditional_permits && a.conditional_permits.length > 0) {
+    condEl.style.display = 'block';
+    document.getElementById('conditional-permits').innerHTML = a.conditional_permits.map(c => `
+      <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg mb-2">
+        <span class="badge badge-gray">${esc(c.type)}</span>
+        <span class="text-sm text-gray-600">${esc(c.note)}</span>
+        ${c.reason ? `<span class="text-xs text-gray-400">&mdash; ${esc(c.reason)}</span>` : ''}
+      </div>
+    `).join('');
+  } else {
+    condEl.style.display = 'none';
+  }
+
+  // CDC card
+  const cdc = a.cdc_eligibility;
+  document.getElementById('cdc-card').innerHTML = `
+    <div class="flex items-center space-x-4">
+      <div class="text-3xl">${cdc.eligible ? '&#9989;' : '&#10060;'}</div>
+      <div>
+        <div class="font-semibold text-gray-800">CDC Eligibility: ${cdc.eligible ? 'Eligible' : 'Not Eligible'}</div>
+        <div class="text-sm text-gray-600">${esc(cdc.reason)}</div>
+      </div>
+    </div>
+  `;
+
+  // Timeline
+  if (a.timeline && a.timeline.length > 0) {
+    document.getElementById('timeline-content').innerHTML = `
+      <h3 class="font-semibold text-gray-800 mb-6">Indicative Timeline — ${a.recommended_pathway} Pathway</h3>
+      <div class="ml-2">
+        ${a.timeline.map(t => `
+          <div class="timeline-step">
+            <div class="timeline-dot"></div>
+            <div class="font-medium text-gray-800">${esc(t.description)}</div>
+            <div class="text-sm text-blue-600 font-medium">${esc(t.estimated_weeks)} weeks</div>
+            ${t.notes ? `<div class="text-xs text-gray-400 mt-1">${esc(t.notes)}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  showProjectTab('assessment');
+}
+
+// ── Documents ────────────────────────────────────────────────────────────────
+async function loadDocuments(projectId) {
+  try {
+    const docs = await api(`/api/projects/${projectId}/documents`);
+    const list = document.getElementById('docs-list');
+    const empty = document.getElementById('docs-empty');
+
+    if (docs.length === 0) {
+      empty.style.display = 'block';
+      list.style.display = 'none';
+      return;
+    }
+    empty.style.display = 'none';
+    list.style.display = 'grid';
+
+    const icons = { SEE: '&#128221;', cover_letter: '&#9993;', basix_checklist: '&#9889;', lodgement_checklist: '&#9745;' };
+    const labels = { SEE: 'Statement of Environmental Effects', cover_letter: 'DA Cover Letter', basix_checklist: 'BASIX Pre-Check', lodgement_checklist: 'Lodgement Checklist' };
+
+    list.innerHTML = docs.map(d => `
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <span class="text-2xl">${icons[d.doc_type] || '&#128196;'}</span>
+            <div>
+              <div class="font-semibold text-gray-800">${labels[d.doc_type] || d.doc_type}</div>
+              <div class="text-xs text-gray-400">Version ${d.version} &middot; ${d.generated_at ? new Date(d.generated_at).toLocaleDateString() : ''}</div>
+            </div>
+          </div>
+          <div class="flex space-x-2">
+            ${d.has_docx ? `<a href="${API}/api/documents/${d.id}/download" class="btn btn-primary btn-sm" target="_blank">Download DOCX</a>` : ''}
+          </div>
+        </div>
+      </div>
+    `).join('');
+  } catch (e) {
+    console.error('Failed to load docs:', e);
+  }
+}
+
+async function generateDocs() {
+  if (!currentProjectId) return;
+  showLoading('Generating documents with AI... This may take 1-2 minutes');
+  try {
+    const result = await api(`/api/projects/${currentProjectId}/documents/generate`, { method: 'POST', body: JSON.stringify({}) });
+    await loadDocuments(currentProjectId);
+    hideLoading();
+    showProjectTab('documents');
+    alert(`Generated ${result.documents_generated} documents successfully!`);
+  } catch (e) {
+    hideLoading();
+    alert('Error generating documents: ' + e.message);
+  }
+}
+
+// ── Monitoring ───────────────────────────────────────────────────────────────
+async function loadMonitoring() {
+  try {
+    const status = await api('/api/monitoring/status');
+    document.getElementById('monitor-status').innerHTML = `
+      <div class="grid grid-cols-3 gap-6 text-center">
+        <div>
+          <div class="text-3xl font-bold text-blue-600">${status.total_targets}</div>
+          <div class="text-sm text-gray-500 mt-1">Sources Monitored</div>
+        </div>
+        <div>
+          <div class="text-3xl font-bold text-green-600">${status.daily_targets}</div>
+          <div class="text-sm text-gray-500 mt-1">Daily Checks</div>
+        </div>
+        <div>
+          <div class="text-3xl font-bold text-amber-600">${status.weekly_targets}</div>
+          <div class="text-sm text-gray-500 mt-1">Weekly Checks</div>
+        </div>
+      </div>
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-2">
+        ${status.targets.map(t => `
+          <div class="flex items-center space-x-2 text-sm p-2 rounded bg-gray-50">
+            <span class="badge ${t.priority === 'critical' ? 'badge-red' : t.priority === 'high' ? 'badge-amber' : 'badge-gray'}">${t.priority}</span>
+            <span class="text-gray-700">${esc(t.name)}</span>
+            <span class="text-gray-400 text-xs">(${t.schedule})</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } catch (e) {
+    document.getElementById('monitor-status').innerHTML = '<p class="text-red-500">Failed to load monitoring status</p>';
+  }
+
+  try {
+    const changes = await api('/api/monitoring/changes?limit=10');
+    const el = document.getElementById('monitor-changes');
+    if (changes.length === 0) {
+      el.innerHTML = '<p class="text-gray-500 text-center py-4">No regulatory changes detected yet. Click "Check Now" to scan for updates.</p>';
+    } else {
+      el.innerHTML = changes.map(c => `
+        <div class="border-l-4 border-blue-400 pl-4 py-3 mb-3">
+          <div class="font-semibold text-gray-800">${esc(c.source_name)}</div>
+          <div class="text-sm text-gray-600 mt-1">${esc(c.summary || 'No summary available')}</div>
+          <div class="flex items-center space-x-3 mt-2 text-xs text-gray-400">
+            <span>${c.detected_at ? new Date(c.detected_at).toLocaleString() : ''}</span>
+            ${c.council_name ? `<span class="badge badge-blue">${esc(c.council_name)}</span>` : ''}
+            ${(c.affected_permit_types || []).map(t => `<span class="badge badge-gray">${esc(t)}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+  } catch (e) {
+    console.error('Failed to load changes:', e);
+  }
+}
+
+async function forceMonitorCheck() {
+  showLoading('Scanning NSW government sites for changes...');
+  try {
+    const result = await api('/api/monitoring/check-now', { method: 'POST' });
+    hideLoading();
+    await loadMonitoring();
+    alert(`Checked ${result.checked} sources. ${result.changes_detected} changes detected. ${result.errors} errors.`);
+  } catch (e) {
+    hideLoading();
+    alert('Error: ' + e.message);
+  }
+}
+
+// ── Utilities ────────────────────────────────────────────────────────────────
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+checkHealth();
+loadProjects();
+</script>
+</body>
+</html>

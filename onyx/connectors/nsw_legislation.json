@@ -1,0 +1,12 @@
+{
+  "name": "NSW Legislation - EP&A Act 1979",
+  "source": "web",
+  "input_type": "load_state",
+  "connector_specific_config": {
+    "base_url": "https://www.legislation.nsw.gov.au/view/whole/html/inforce/current/act-1979-203",
+    "web_connector_type": "single",
+    "max_pages": 1
+  },
+  "refresh_freq": 86400,
+  "document_sets": ["nsw_planning_law"]
+}
