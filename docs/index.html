@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NSW Permit AI — Development Approval Assistant</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #1a2332;
+      --blue: #2563eb;
+      --blue-light: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: #f0f4f8; }
+    .nav-active { border-bottom: 3px solid #3b82f6; color: #2563eb; font-weight: 600; }
+    .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
+    .badge-gray { background: #f3f4f6; color: #374151; }
+    .btn { padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.15s; border: none; font-size: 0.9rem; }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #f3f4f6; color: #374151; }
+    .btn-secondary:hover { background: #e5e7eb; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-success:hover { background: #059669; }
+    .btn-sm { padding: 6px 14px; font-size: 0.8rem; }
+    .input { width: 100%; padding: 10px 14px; border: 1.5px solid #d1d5db; border-radius: 8px; font-size: 0.9rem; transition: border-color 0.15s; }
+    .input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+    select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E"); background-position: right 10px center; background-repeat: no-repeat; background-size: 16px; }
+    .timeline-step { position: relative; padding-left: 28px; padding-bottom: 20px; border-left: 2px solid #e5e7eb; }
+    .timeline-step:last-child { border-left: 2px solid transparent; }
+    .timeline-dot { position: absolute; left: -8px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: #3b82f6; border: 2px solid white; box-shadow: 0 0 0 2px #3b82f6; }
+    .risk-flag { border-left: 4px solid; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-bottom: 8px; }
+    .risk-high { border-color: #ef4444; background: #fef2f2; }
+    .risk-medium { border-color: #f59e0b; background: #fffbeb; }
+    .fade-in { animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .spinner { display: inline-block; width: 20px; height: 20px; border: 3px solid #e5e7eb; border-top-color: #3b82f6; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.8); display: flex; align-items: center; justify-content: center; z-index: 50; }
+    .hero-gradient { background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); }
+    .permit-card { border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 16px; transition: border-color 0.15s; }
+    .permit-card:hover { border-color: #3b82f6; }
+    .tab { padding: 10px 20px; cursor: pointer; border-bottom: 2px solid transparent; color: #6b7280; font-weight: 500; }
+    .tab:hover { color: #374151; }
+    .tab-active { border-bottom-color: #2563eb; color: #2563eb; font-weight: 600; }
+    .demo-banner { background: linear-gradient(90deg, #f59e0b, #d97706); color: white; text-align: center; padding: 8px; font-size: 0.85rem; font-weight: 600; }
+    .doc-preview { max-height: 400px; overflow-y: auto; background: #fafafa; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; font-size: 0.85rem; line-height: 1.7; }
+    .doc-preview h1, .doc-preview h2, .doc-preview h3 { font-weight: 700; margin-top: 16px; margin-bottom: 8px; }
+    .doc-preview h1 { font-size: 1.3rem; color: #1e3a5f; }
+    .doc-preview h2 { font-size: 1.1rem; color: #1e40af; }
+    .doc-preview h3 { font-size: 0.95rem; color: #374151; }
+    .doc-preview p { margin-bottom: 8px; }
+    .doc-preview ul { list-style: disc; padding-left: 20px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+
+<!-- Demo Banner -->
+<div class="demo-banner">Interactive Demo &mdash; All data is simulated for demonstration purposes</div>
+
+<!-- Header -->
+<header class="hero-gradient text-white shadow-lg">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="text-2xl">&#127959;</div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">NSW Permit AI</h1>
+        <p class="text-blue-200 text-xs">AI-Powered Development Approval Assistant</p>
+      </div>
+    </div>
+    <div class="flex items-center space-x-2">
+      <span class="text-xs px-3 py-1 rounded-full bg-green-800 text-green-100">LLM: Gemma 4</span>
+      <span class="text-xs px-3 py-1 rounded-full bg-green-800 text-green-100">API Online</span>
+    </div>
+  </div>
+  <nav class="max-w-7xl mx-auto px-6 flex space-x-1">
+    <button onclick="showPage('dashboard')" id="nav-dashboard" class="px-4 py-3 text-sm text-blue-100 hover:text-white transition nav-active">Dashboard</button>
+    <button onclick="showPage('new-project')" id="nav-new-project" class="px-4 py-3 text-sm text-blue-100 hover:text-white transition">New Project</button>
+    <button onclick="showPage('monitoring')" id="nav-monitoring" class="px-4 py-3 text-sm text-blue-100 hover:text-white transition">Monitoring</button>
+  </nav>
+</header>
+
+<!-- Loading Overlay -->
+<div id="loading" class="loading-overlay" style="display:none">
+  <div class="text-center">
+    <div class="spinner" style="width:40px;height:40px;border-width:4px;"></div>
+    <p id="loading-text" class="mt-4 text-gray-600 font-medium">Processing...</p>
+  </div>
+</div>
+
+<main class="max-w-7xl mx-auto px-6 py-8">
+
+<!-- DASHBOARD PAGE -->
+<section id="page-dashboard" class="fade-in">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Projects</h2>
+      <p class="text-gray-500 text-sm mt-1">Manage your NSW development projects and permits</p>
+    </div>
+    <button onclick="showPage('new-project')" class="btn btn-primary">+ New Project</button>
+  </div>
+  <div id="projects-list" class="grid gap-4"></div>
+</section>
+
+<!-- NEW PROJECT PAGE -->
+<section id="page-new-project" class="fade-in" style="display:none">
+  <div class="mb-6">
+    <button onclick="showPage('dashboard')" class="text-blue-600 hover:text-blue-800 text-sm font-medium">&larr; Back to Dashboard</button>
+    <h2 class="text-2xl font-bold text-gray-800 mt-2">New Development Project</h2>
+    <p class="text-gray-500 text-sm mt-1">Enter your project details for permit assessment</p>
+  </div>
+  <form id="project-form" class="card p-8" onsubmit="createProject(event)">
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Project Details</h3>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Project Name *</label>
+        <input type="text" name="name" class="input" placeholder="e.g. Parramatta Dual Occupancy" required>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Address</label>
+        <input type="text" name="address" class="input" placeholder="e.g. 15 Acacia Street, Parramatta NSW 2150">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Council *</label>
+        <select name="council" class="input" required>
+          <option value="">Select Council...</option>
+          <option value="City of Sydney">City of Sydney</option>
+          <option value="City of Parramatta">City of Parramatta</option>
+          <option value="Inner West">Inner West</option>
+          <option value="Northern Beaches">Northern Beaches</option>
+          <option value="Cumberland">Cumberland</option>
+          <option value="Blacktown">Blacktown</option>
+          <option value="Waverley">Waverley</option>
+          <option value="Mosman">Mosman</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Zoning *</label>
+        <select name="zoning" class="input" required>
+          <option value="">Select Zone...</option>
+          <option value="R1">R1 — General Residential</option>
+          <option value="R2">R2 — Low Density Residential</option>
+          <option value="R3">R3 — Medium Density Residential</option>
+          <option value="R4">R4 — High Density Residential</option>
+          <option value="B1">B1 — Neighbourhood Centre</option>
+          <option value="B2">B2 — Local Centre</option>
+          <option value="B4">B4 — Mixed Use</option>
+          <option value="IN1">IN1 — General Industrial</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Project Type *</label>
+        <select name="project_type" class="input" required>
+          <option value="">Select Type...</option>
+          <option value="dual_occupancy">Dual Occupancy</option>
+          <option value="secondary_dwelling">Secondary Dwelling (Granny Flat)</option>
+          <option value="residential_flat">Residential Flat Building</option>
+          <option value="townhouse">Townhouse</option>
+          <option value="commercial">Commercial</option>
+          <option value="mixed_use">Mixed Use</option>
+          <option value="industrial">Industrial</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Development Type *</label>
+        <select name="development_type" class="input" required>
+          <option value="new_build">New Build</option>
+          <option value="renovation">Renovation / Addition</option>
+          <option value="change_of_use">Change of Use</option>
+          <option value="subdivision">Subdivision</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Lot/DP</label>
+        <input type="text" name="lot_dp" class="input" placeholder="e.g. Lot 1 DP 123456">
+      </div>
+    </div>
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Dimensions</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Site Area (m&sup2;)</label>
+        <input type="number" name="site_area_m2" class="input" placeholder="650" step="0.1">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">GFA (m&sup2;)</label>
+        <input type="number" name="gross_floor_area_m2" class="input" placeholder="350" step="0.1">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Height (m)</label>
+        <input type="number" name="height_m" class="input" placeholder="7.5" step="0.1">
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Storeys</label>
+        <input type="number" name="storeys" class="input" placeholder="2">
+      </div>
+    </div>
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Site Constraints</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_heritage_area" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Heritage Area</span>
+      </label>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_bushfire_zone" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Bushfire Prone</span>
+      </label>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_flood_zone" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Flood Zone</span>
+      </label>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300">
+        <input type="checkbox" name="is_coastal" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Coastal</span>
+      </label>
+    </div>
+    <h3 class="text-lg font-semibold text-gray-700 mb-4">Additional Information</h3>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Previous Land Use</label>
+        <select name="prev_land_use" class="input">
+          <option value="residential">Residential</option>
+          <option value="commercial">Commercial</option>
+          <option value="industrial">Industrial</option>
+          <option value="agricultural">Agricultural</option>
+          <option value="vacant">Vacant Land</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-gray-600 mb-1">Vehicle Movements/Day</label>
+        <input type="number" name="veh_movements_per_day" class="input" placeholder="20" value="20">
+      </div>
+      <label class="flex items-center space-x-3 p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-300 self-end">
+        <input type="checkbox" name="near_noise_source" class="w-4 h-4 text-blue-600">
+        <span class="text-sm text-gray-700">Near Noise Source</span>
+      </label>
+    </div>
+    <div class="flex space-x-3">
+      <button type="submit" class="btn btn-primary text-base px-8">Create Project &amp; Run Assessment</button>
+      <button type="button" onclick="showPage('dashboard')" class="btn btn-secondary">Cancel</button>
+    </div>
+  </form>
+</section>
+
+<!-- PROJECT DETAIL PAGE -->
+<section id="page-project" class="fade-in" style="display:none">
+  <div class="mb-6">
+    <button onclick="showPage('dashboard')" class="text-blue-600 hover:text-blue-800 text-sm font-medium">&larr; Back to Dashboard</button>
+    <div class="flex items-center justify-between mt-2">
+      <div>
+        <h2 id="project-title" class="text-2xl font-bold text-gray-800"></h2>
+        <p id="project-subtitle" class="text-gray-500 text-sm mt-1"></p>
+      </div>
+      <div class="flex space-x-2">
+        <button onclick="runAssessment()" class="btn btn-primary btn-sm">Re-run Assessment</button>
+        <button onclick="generateDocs()" class="btn btn-success btn-sm">Generate Documents</button>
+      </div>
+    </div>
+  </div>
+  <div class="flex border-b border-gray-200 mb-6">
+    <button onclick="showProjectTab('assessment')" id="tab-assessment" class="tab tab-active">Permit Assessment</button>
+    <button onclick="showProjectTab('documents')" id="tab-documents" class="tab">Documents</button>
+    <button onclick="showProjectTab('timeline')" id="tab-timeline" class="tab">Timeline</button>
+  </div>
+  <div id="panel-assessment" class="fade-in">
+    <div id="assessment-results"></div>
+  </div>
+  <div id="panel-documents" style="display:none" class="fade-in">
+    <div id="docs-list" class="grid gap-3"></div>
+  </div>
+  <div id="panel-timeline" style="display:none" class="fade-in">
+    <div id="timeline-content" class="card p-6"></div>
+  </div>
+</section>
+
+<!-- MONITORING PAGE -->
+<section id="page-monitoring" class="fade-in" style="display:none">
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-2xl font-bold text-gray-800">Regulatory Monitoring</h2>
+      <p class="text-gray-500 text-sm mt-1">Track changes to NSW planning legislation and Council policies</p>
+    </div>
+    <button onclick="simulateMonitorCheck()" class="btn btn-primary btn-sm">Check Now</button>
+  </div>
+  <div id="monitor-status" class="card p-6 mb-6"></div>
+  <div class="card p-6">
+    <h3 class="font-semibold text-gray-800 mb-4">Recent Changes</h3>
+    <div id="monitor-changes"></div>
+  </div>
+</section>
+
+</main>
+
+<footer class="border-t border-gray-200 mt-12 py-6">
+  <div class="max-w-7xl mx-auto px-6 flex items-center justify-between text-xs text-gray-400">
+    <span>NSW Permit AI &mdash; Prototype v0.1</span>
+    <span>AI-generated guidance only &mdash; not legal advice</span>
+  </div>
+</footer>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════════════
+// MOCK DATA — Pre-loaded demo data for static GitHub Pages deployment
+// ══════════════════════════════════════════════════════════════════════════════
+
+const DEMO_PROJECTS = [
+  {
+    id: 1, name: "Parramatta Dual Occupancy",
+    address: "15 Acacia Street, Parramatta NSW 2150",
+    council: "City of Parramatta", zoning: "R2",
+    project_type: "dual_occupancy", development_type: "new_build",
+    gross_floor_area_m2: 350, height_m: 7.5, storeys: 2, site_area_m2: 650,
+    is_heritage_area: false, is_bushfire_zone: false, is_flood_zone: false, is_coastal: false
+  },
+  {
+    id: 2, name: "Surry Hills Mixed-Use (Heritage)",
+    address: "42 Crown Street, Surry Hills NSW 2010",
+    council: "City of Sydney", zoning: "B2",
+    project_type: "residential_flat", development_type: "new_build",
+    gross_floor_area_m2: 2800, height_m: 22, storeys: 6, site_area_m2: 800,
+    is_heritage_area: true, is_bushfire_zone: false, is_flood_zone: false, is_coastal: false
+  },
+  {
+    id: 3, name: "Northern Beaches Granny Flat",
+    address: "88 Barrenjoey Road, Avalon Beach NSW 2107",
+    council: "Northern Beaches", zoning: "R2",
+    project_type: "secondary_dwelling", development_type: "new_build",
+    gross_floor_area_m2: 60, height_m: 3.8, storeys: 1, site_area_m2: 900,
+    is_heritage_area: false, is_bushfire_zone: true, is_flood_zone: false, is_coastal: true
+  }
+];
+
+const DEMO_ASSESSMENTS = {
+  1: {
+    recommended_pathway: "CDC", estimated_days: 10,
+    required_permits: [
+      { type: "BASIX", description: "BASIX Certificate", authority: "NSW Department of Planning (online tool)", legislation: "SEPP (BASIX) 2004", portal: "https://www.basix.nsw.gov.au" },
+      { type: "CDC", description: "Complying Development Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s4.26-4.34", portal: "https://www.planningportal.nsw.gov.au" },
+      { type: "CC", description: "Construction Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s6.2" },
+      { type: "OC", description: "Occupation Certificate", authority: "Principal Certifier", legislation: "EP&A Act 1979 s6.9" }
+    ],
+    conditional_permits: [
+      { type: "DA", note: "DA not needed — CDC pathway available", reason: "Project appears to meet Exempt & Complying Development Codes 2008" }
+    ],
+    risk_flags: [],
+    cdc_eligibility: { eligible: true, reason: "Dual occupancy in R2 zone meets Codes SEPP requirements. Site area (650m\u00b2) exceeds minimum. No heritage, flood or bushfire constraints." },
+    timeline: [
+      { step: "1", description: "Engage accredited certifier", estimated_weeks: "1", notes: null },
+      { step: "2", description: "Prepare CDC application package", estimated_weeks: "2-3", notes: "Architectural plans, BASIX certificate, survey, engineering" },
+      { step: "3", description: "Lodge CDC application", estimated_weeks: "1", notes: "Via NSW Planning Portal" },
+      { step: "4", description: "CDC assessment period", estimated_weeks: "1-2", notes: "Statutory 10 business days for CDC" },
+      { step: "5", description: "Obtain Construction Certificate", estimated_weeks: "1-2", notes: null },
+      { step: "6", description: "Commence construction", estimated_weeks: "0", notes: "Must commence within 5 years" }
+    ]
+  },
+  2: {
+    recommended_pathway: "DA", estimated_days: 90, council_processing_p80: 120,
+    required_permits: [
+      { type: "DA", description: "Development Application", authority: "City of Sydney Council", legislation: "EP&A Act 1979 s4.12-4.25", portal: "https://www.planningportal.nsw.gov.au" },
+      { type: "BASIX", description: "BASIX Certificate", authority: "NSW Department of Planning (online tool)", legislation: "SEPP (BASIX) 2004" },
+      { type: "Heritage", description: "Heritage Impact Statement", authority: "Heritage NSW / Council Heritage Officer", legislation: "Heritage Act 1977" },
+      { type: "SEPP65", description: "SEPP 65 Design Review Panel", authority: "City of Sydney Design Advisory Panel", legislation: "SEPP (Design and Place) 2021" },
+      { type: "CC", description: "Construction Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s6.2" },
+      { type: "OC", description: "Occupation Certificate", authority: "Principal Certifier", legislation: "EP&A Act 1979 s6.9" }
+    ],
+    conditional_permits: [],
+    risk_flags: [
+      { category: "Heritage Conservation Area", severity: "high", description: "Property is within a Heritage Conservation Area. A Heritage Impact Statement (HIS) by a qualified heritage consultant is mandatory. Expect additional assessment time." },
+      { category: "SEPP 65 Design Review", severity: "medium", description: "Residential flat building of 4+ storeys requires SEPP 65 Design Review Panel assessment. Engage a registered architect early." }
+    ],
+    cdc_eligibility: { eligible: false, reason: "CDC not available: Heritage Conservation Area, 6 storeys exceeds CDC limits, B2 mixed-use zoning requires DA." },
+    timeline: [
+      { step: "1", description: "Pre-DA meeting with Council", estimated_weeks: "2-4", notes: "Strongly recommended for heritage sites" },
+      { step: "2", description: "Engage heritage consultant + architect", estimated_weeks: "2", notes: null },
+      { step: "3", description: "Prepare DA package (plans, SEE, HIS, BASIX)", estimated_weeks: "6-8", notes: "Including SEPP 65 design statement" },
+      { step: "4", description: "Lodge DA on NSW Planning Portal", estimated_weeks: "1", notes: null },
+      { step: "5", description: "Public notification period", estimated_weeks: "2-4", notes: "Heritage items typically notified for 28 days" },
+      { step: "6", description: "Council assessment", estimated_weeks: "8-12", notes: "City of Sydney 80th percentile: 120 days" },
+      { step: "7", description: "Determination", estimated_weeks: "1-2", notes: "May include conditions of consent" },
+      { step: "8", description: "Obtain Construction Certificate", estimated_weeks: "2-4", notes: null }
+    ]
+  },
+  3: {
+    recommended_pathway: "CDC", estimated_days: 10,
+    required_permits: [
+      { type: "BASIX", description: "BASIX Certificate", authority: "NSW Department of Planning (online tool)", legislation: "SEPP (BASIX) 2004" },
+      { type: "CDC", description: "Complying Development Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s4.26-4.34" },
+      { type: "Bushfire_BAL", description: "Bushfire Attack Level Assessment", authority: "NSW RFS / Accredited Practitioner", legislation: "Planning for Bush Fire Protection 2019" },
+      { type: "CC", description: "Construction Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s6.2" },
+      { type: "OC", description: "Occupation Certificate", authority: "Principal Certifier", legislation: "EP&A Act 1979 s6.9" }
+    ],
+    conditional_permits: [
+      { type: "DA", note: "DA not needed — CDC pathway available for secondary dwellings", reason: "SEPP (Housing) 2021 Division 2 permits secondary dwellings as complying development" }
+    ],
+    risk_flags: [
+      { category: "Bushfire Prone Land", severity: "high", description: "Site is identified as bushfire prone. A BAL assessment is mandatory. If BAL-40 or BAL-FZ, CDC pathway may not be available and DA will be required." },
+      { category: "Coastal Zone", severity: "medium", description: "Site is within a coastal zone. Ensure compliance with SEPP (Resilience and Hazards) 2021 coastal provisions." }
+    ],
+    cdc_eligibility: { eligible: true, reason: "Secondary dwelling (granny flat) under 60m\u00b2 in R2 zone meets SEPP Housing 2021. Subject to BAL assessment \u2014 CDC only available if BAL-29 or lower." },
+    timeline: [
+      { step: "1", description: "Obtain BAL assessment", estimated_weeks: "2-3", notes: "Must be completed before CDC lodgement" },
+      { step: "2", description: "Engage accredited certifier", estimated_weeks: "1", notes: null },
+      { step: "3", description: "Prepare CDC application package", estimated_weeks: "2-3", notes: "Architectural plans, BASIX, BAL certificate, survey" },
+      { step: "4", description: "Lodge CDC application", estimated_weeks: "1", notes: null },
+      { step: "5", description: "CDC assessment period", estimated_weeks: "1-2", notes: "Statutory 10 business days" },
+      { step: "6", description: "Obtain Construction Certificate", estimated_weeks: "1-2", notes: "Must comply with BAL construction requirements" }
+    ]
+  }
+};
+
+const DEMO_DOCUMENTS = {
+  1: [
+    { id: 1, doc_type: "SEE", version: 1, generated_at: "2026-04-05T08:11:00" },
+    { id: 2, doc_type: "cover_letter", version: 1, generated_at: "2026-04-05T08:11:00" },
+    { id: 3, doc_type: "basix_checklist", version: 1, generated_at: "2026-04-05T08:11:00" },
+    { id: 4, doc_type: "lodgement_checklist", version: 1, generated_at: "2026-04-05T08:11:00" }
+  ],
+  2: [
+    { id: 5, doc_type: "SEE", version: 1, generated_at: "2026-04-05T09:00:00" },
+    { id: 6, doc_type: "cover_letter", version: 1, generated_at: "2026-04-05T09:00:00" },
+    { id: 7, doc_type: "basix_checklist", version: 1, generated_at: "2026-04-05T09:00:00" },
+    { id: 8, doc_type: "lodgement_checklist", version: 1, generated_at: "2026-04-05T09:00:00" }
+  ],
+  3: [
+    { id: 9, doc_type: "SEE", version: 1, generated_at: "2026-04-05T09:30:00" },
+    { id: 10, doc_type: "cover_letter", version: 1, generated_at: "2026-04-05T09:30:00" },
+    { id: 11, doc_type: "basix_checklist", version: 1, generated_at: "2026-04-05T09:30:00" },
+    { id: 12, doc_type: "lodgement_checklist", version: 1, generated_at: "2026-04-05T09:30:00" }
+  ]
+};
+
+const DOC_PREVIEWS = {
+  SEE: `<h1>Statement of Environmental Effects</h1>
+<h2>1. Introduction</h2>
+<p>This Statement of Environmental Effects (SEE) has been prepared in support of a development application for the proposed dual occupancy development at 15 Acacia Street, Parramatta NSW 2150 (Lot 1 DP 123456).</p>
+<p>The proposal involves the construction of a new two-storey dual occupancy development with a total gross floor area of approximately 350m\u00b2 on a 650m\u00b2 site within the R2 Low Density Residential zone under the City of Parramatta LEP 2023.</p>
+<h2>2. Site Description &amp; Context</h2>
+<p>The subject site is a regular-shaped allotment with a total area of 650m\u00b2, situated on the southern side of Acacia Street. The site is relatively flat with a gentle fall of approximately 0.5m from front to rear. Existing improvements include a single-storey dwelling which is proposed to be demolished.</p>
+<h2>3. Assessment Under s4.15 of the EP&amp;A Act 1979</h2>
+<h3>3.1 Environmental Planning Instruments</h3>
+<p>The development has been assessed against the relevant provisions of the City of Parramatta LEP 2023 and relevant SEPPs. The proposed development is permissible with consent in the R2 zone pursuant to the land use table.</p>
+<h3>3.2 Built Form Controls</h3>
+<ul><li>Maximum Height: 9m permitted, 7.5m proposed — <strong>Complies</strong></li>
+<li>Maximum FSR: 0.6:1 permitted, 0.54:1 proposed — <strong>Complies</strong></li>
+<li>Minimum Lot Size: 400m\u00b2 per dwelling, 325m\u00b2 proposed — <strong>Complies</strong></li></ul>
+<h3>3.3 Likely Impacts of the Development</h3>
+<p>The proposed development is consistent with the desired future character of the locality and will not result in any unreasonable environmental, social, or economic impacts.</p>
+<p><em>DISCLAIMER: This document was generated by AI and is a first draft only. It must be reviewed by a registered town planner before lodgement.</em></p>`,
+
+  cover_letter: `<h1>DA Cover Letter</h1>
+<p><strong>Date:</strong> 5 April 2026</p>
+<p>The Manager, Development Assessment<br>City of Parramatta Council<br>PO Box 32<br>Parramatta NSW 2124</p>
+<p><strong>Re: Development Application — Dual Occupancy at 15 Acacia Street, Parramatta NSW 2150</strong></p>
+<p>Dear Sir/Madam,</p>
+<p>We write to lodge a Development Application for the construction of a two-storey dual occupancy development at the above address. The proposal has been designed in accordance with the City of Parramatta LEP 2023 and DCP 2023.</p>
+<p>The following documents are enclosed with this application:</p>
+<ul><li>Completed DA Application Form</li><li>Statement of Environmental Effects</li><li>Architectural Plans (prepared by [ARCHITECT])</li><li>BASIX Certificate No. [TBC]</li><li>Survey Plan</li><li>Stormwater Management Plan</li><li>Waste Management Plan</li><li>Schedule of Materials and Finishes</li></ul>
+<p>We trust this application is in order and welcome the opportunity to discuss the proposal should Council require further information. We are amenable to a pre-DA meeting if Council deems it appropriate.</p>
+<p>Yours faithfully,<br>[APPLICANT NAME]</p>
+<p><em>DISCLAIMER: This document was generated by AI and is a first draft only.</em></p>`,
+
+  basix_checklist: `<h1>BASIX Pre-Check Checklist</h1>
+<h2>Project: Dual Occupancy — Parramatta</h2>
+<h3>Key BASIX Commitments Required</h3>
+<ul>
+<li><strong>Water:</strong> Target 40% reduction — rainwater tank (min 3,000L), water-efficient fixtures (4-star WELS), drought-tolerant landscaping</li>
+<li><strong>Energy:</strong> Target 50 points — cross-ventilation to 60% of habitable rooms, ceiling insulation R4.0, wall insulation R2.0, double-glazed windows to west</li>
+<li><strong>Thermal Comfort:</strong> Annual heating/cooling load within BASIX caps — eave overhangs min 600mm, light-coloured roof (solar absorptance &le;0.5)</li>
+</ul>
+<h3>Documents for BASIX Assessment</h3>
+<ul>
+<li>&#9744; Floor plans with room dimensions and areas</li>
+<li>&#9744; Elevations showing window sizes and shading devices</li>
+<li>&#9744; Section drawings showing insulation specification</li>
+<li>&#9744; Glazing schedule (frame type, glass type, U-value)</li>
+<li>&#9744; Landscape plan showing permeable vs impermeable areas</li>
+<li>&#9744; Rainwater tank location and size</li>
+<li>&#9744; Hot water system specification</li>
+<li>&#9744; Air conditioning specification (if applicable)</li>
+</ul>
+<h3>Common BASIX Issues Causing Delays</h3>
+<ul>
+<li>Insufficient cross-ventilation — ensure openable windows to 2+ sides of living areas</li>
+<li>West-facing glazing without shading — add external louvres or deep eaves</li>
+<li>Rainwater tank too small — minimum 3,000L for dual occupancy</li>
+<li>Missing pool/spa commitment — declare even if not proposed</li>
+</ul>
+<p>Access BASIX tool: <a href="https://www.basix.nsw.gov.au" target="_blank">www.basix.nsw.gov.au</a></p>
+<p><em>DISCLAIMER: This document was generated by AI and is a first draft only.</em></p>`,
+
+  lodgement_checklist: `<h1>DA Lodgement Document Checklist</h1>
+<h2>City of Parramatta — Dual Occupancy</h2>
+<h3>1. Mandatory Documents</h3>
+<ul>
+<li>&#9744; <strong>DA Application Form</strong> — Applicant — Free — 1 day</li>
+<li>&#9744; <strong>Statement of Environmental Effects</strong> — Town Planner — $3,000-$6,000 — 2-3 weeks</li>
+<li>&#9744; <strong>Architectural Plans</strong> (site, floor, elevations, sections) — Architect/Designer — $5,000-$15,000 — 4-6 weeks</li>
+<li>&#9744; <strong>Survey Plan</strong> (contours, boundaries, trees, services) — Registered Surveyor — $2,000-$4,000 — 1-2 weeks</li>
+<li>&#9744; <strong>BASIX Certificate</strong> — Energy Assessor — $500-$1,000 — 1 week</li>
+<li>&#9744; <strong>Stormwater Management Plan</strong> — Hydraulic Engineer — $2,000-$4,000 — 2-3 weeks</li>
+<li>&#9744; <strong>Waste Management Plan</strong> — Architect/Planner — Included in plans — 1 day</li>
+<li>&#9744; <strong>Schedule of Materials &amp; Finishes</strong> — Architect — Included in plans — 1 day</li>
+<li>&#9744; <strong>Shadow Diagrams</strong> (9am, 12pm, 3pm at 21 June) — Architect — Included — 1 day</li>
+</ul>
+<h3>2. Conditional Documents</h3>
+<ul>
+<li>&#9744; <strong>Geotechnical Report</strong> — if required by Council — Geotech Engineer — $3,000-$5,000</li>
+<li>&#9744; <strong>Arborist Report</strong> — if trees on/adjacent to site — Arborist — $1,000-$2,500</li>
+</ul>
+<h3>3. Council-Specific Requirements (City of Parramatta)</h3>
+<ul>
+<li>&#9744; Owner's consent (if applicant is not owner)</li>
+<li>&#9744; Political donations disclosure</li>
+<li>&#9744; DA fees: approximately $5,000-$8,000 (based on estimated cost of works)</li>
+</ul>
+<p><strong>Estimated Total Professional Fees: $15,000-$35,000</strong></p>
+<p><em>DISCLAIMER: This document was generated by AI and is a first draft only.</em></p>`
+};
+
+const MONITOR_TARGETS = [
+  { name: "EP&A Act 1979", schedule: "daily", priority: "critical" },
+  { name: "SEPP Housing 2021", schedule: "daily", priority: "high" },
+  { name: "Exempt & Complying Development Codes", schedule: "daily", priority: "high" },
+  { name: "BASIX Requirements", schedule: "weekly", priority: "high" },
+  { name: "City of Sydney DCP", schedule: "weekly", priority: "high" },
+  { name: "City of Parramatta DCP", schedule: "weekly", priority: "high" },
+  { name: "Inner West DCP", schedule: "weekly", priority: "high" },
+  { name: "Northern Beaches LEP", schedule: "weekly", priority: "high" },
+  { name: "Cumberland DCP", schedule: "weekly", priority: "high" }
+];
+
+const DEMO_CHANGES = [
+  { source_name: "SEPP (Housing) 2021", summary: "Amendment to Division 2 — Secondary Dwellings: Maximum GFA for secondary dwellings increased from 60m\u00b2 to 75m\u00b2 in R2 zones, effective 1 July 2026.", detected_at: "2026-04-03T14:22:00", council_name: null, affected_permit_types: ["CDC", "DA"] },
+  { source_name: "City of Parramatta DCP 2023", summary: "Updated parking rates for dual occupancy developments in R2 zones. Minimum 1 space per dwelling (reduced from 2) within 800m of railway station.", detected_at: "2026-04-01T09:15:00", council_name: "City of Parramatta", affected_permit_types: ["DA", "CDC"] },
+  { source_name: "NSW Planning Portal", summary: "New mandatory digital lodgement requirement for all DAs over $1M estimated cost. Paper lodgement no longer accepted from 1 May 2026.", detected_at: "2026-03-28T11:30:00", council_name: null, affected_permit_types: ["DA"] }
+];
+
+// ══════════════════════════════════════════════════════════════════════════════
+// APPLICATION LOGIC
+// ══════════════════════════════════════════════════════════════════════════════
+
+let projects = [...DEMO_PROJECTS];
+let nextProjectId = 4;
+let currentProjectId = null;
+
+function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+function showPage(page) {
+  document.querySelectorAll('main > section').forEach(s => s.style.display = 'none');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+  document.getElementById(`page-${page}`).style.display = 'block';
+  const navBtn = document.getElementById(`nav-${page}`);
+  if (navBtn) navBtn.classList.add('nav-active');
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'monitoring') renderMonitoring();
+}
+
+function showProjectTab(tab) {
+  ['assessment', 'documents', 'timeline'].forEach(t => {
+    document.getElementById(`panel-${t}`).style.display = t === tab ? 'block' : 'none';
+    document.getElementById(`tab-${t}`).classList.toggle('tab-active', t === tab);
+  });
+}
+
+function showLoading(text) {
+  document.getElementById('loading-text').textContent = text || 'Processing...';
+  document.getElementById('loading').style.display = 'flex';
+}
+function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+// ── Dashboard ─────────────────────────────────────────────────────────────────
+function renderDashboard() {
+  document.getElementById('projects-list').innerHTML = projects.map(p => `
+    <div class="card p-5 cursor-pointer hover:shadow-md transition" onclick="openProject(${p.id})">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-semibold text-gray-800">${esc(p.name)}</h3>
+          <p class="text-sm text-gray-500 mt-1">${esc(p.address || 'No address')} &middot; ${esc(p.council)} &middot; ${esc(p.zoning)}</p>
+        </div>
+        <div class="flex items-center space-x-3">
+          <span class="badge badge-blue">${esc(p.project_type.replace(/_/g, ' '))}</span>
+          <span class="text-gray-300 text-lg">&rsaquo;</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── Create Project ────────────────────────────────────────────────────────────
+function createProject(e) {
+  e.preventDefault();
+  const form = e.target;
+  const data = { id: nextProjectId++ };
+  new FormData(form).forEach((v, k) => {
+    if (v === '' || v === null) return;
+    if (['is_heritage_area','is_bushfire_zone','is_flood_zone','is_coastal','near_noise_source'].includes(k)) { data[k] = true; return; }
+    if (['gross_floor_area_m2','height_m','site_area_m2'].includes(k)) { data[k] = parseFloat(v); return; }
+    if (['storeys','veh_movements_per_day'].includes(k)) { data[k] = parseInt(v); return; }
+    data[k] = v;
+  });
+  ['is_heritage_area','is_bushfire_zone','is_flood_zone','is_coastal','near_noise_source'].forEach(k => { if (!(k in data)) data[k] = false; });
+
+  // Generate a mock assessment for the new project
+  const isCDC = !data.is_heritage_area && (data.storeys || 2) <= 3 && ['R1','R2','R3'].includes(data.zoning);
+  DEMO_ASSESSMENTS[data.id] = generateMockAssessment(data, isCDC);
+  DEMO_DOCUMENTS[data.id] = [
+    { id: 100+data.id*4, doc_type: "SEE", version: 1, generated_at: new Date().toISOString() },
+    { id: 101+data.id*4, doc_type: "cover_letter", version: 1, generated_at: new Date().toISOString() },
+    { id: 102+data.id*4, doc_type: "basix_checklist", version: 1, generated_at: new Date().toISOString() },
+    { id: 103+data.id*4, doc_type: "lodgement_checklist", version: 1, generated_at: new Date().toISOString() }
+  ];
+
+  projects.push(data);
+  form.reset();
+
+  showLoading('Running permit assessment...');
+  setTimeout(() => {
+    hideLoading();
+    openProject(data.id);
+  }, 1500);
+}
+
+function generateMockAssessment(p, isCDC) {
+  const permits = [
+    { type: "BASIX", description: "BASIX Certificate", authority: "NSW Department of Planning", legislation: "SEPP (BASIX) 2004" }
+  ];
+  if (isCDC) {
+    permits.push({ type: "CDC", description: "Complying Development Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s4.26-4.34" });
+  } else {
+    permits.push({ type: "DA", description: "Development Application", authority: p.council + " Council", legislation: "EP&A Act 1979 s4.12-4.25" });
+  }
+  if (p.is_heritage_area) permits.push({ type: "Heritage", description: "Heritage Impact Statement", authority: "Heritage NSW", legislation: "Heritage Act 1977" });
+  if (p.is_bushfire_zone) permits.push({ type: "Bushfire_BAL", description: "Bushfire Attack Level Assessment", authority: "NSW RFS", legislation: "Planning for Bush Fire Protection 2019" });
+  permits.push({ type: "CC", description: "Construction Certificate", authority: "Council or Accredited Certifier", legislation: "EP&A Act 1979 s6.2" });
+  permits.push({ type: "OC", description: "Occupation Certificate", authority: "Principal Certifier", legislation: "EP&A Act 1979 s6.9" });
+
+  const risks = [];
+  if (p.is_heritage_area) risks.push({ category: "Heritage Conservation Area", severity: "high", description: "A Heritage Impact Statement is mandatory." });
+  if (p.is_bushfire_zone) risks.push({ category: "Bushfire Prone Land", severity: "high", description: "A BAL assessment is mandatory before lodgement." });
+  if (p.is_flood_zone) risks.push({ category: "Flood Planning Area", severity: "high", description: "A Flood Impact Assessment is required." });
+
+  return {
+    recommended_pathway: isCDC ? "CDC" : "DA",
+    estimated_days: isCDC ? 10 : 90,
+    required_permits: permits,
+    conditional_permits: isCDC ? [{ type: "DA", note: "DA not needed — CDC pathway available", reason: "Project meets Codes SEPP requirements" }] : [],
+    risk_flags: risks,
+    cdc_eligibility: { eligible: isCDC, reason: isCDC ? "Project meets complying development requirements." : "CDC not available for this project type/site constraints." },
+    timeline: isCDC ? [
+      { step: "1", description: "Engage accredited certifier", estimated_weeks: "1" },
+      { step: "2", description: "Prepare CDC application", estimated_weeks: "2-3" },
+      { step: "3", description: "Lodge and assess", estimated_weeks: "1-2" },
+      { step: "4", description: "Obtain CC and commence", estimated_weeks: "1-2" }
+    ] : [
+      { step: "1", description: "Pre-DA meeting with Council", estimated_weeks: "2-4" },
+      { step: "2", description: "Prepare DA package", estimated_weeks: "6-8" },
+      { step: "3", description: "Lodge DA", estimated_weeks: "1" },
+      { step: "4", description: "Public notification", estimated_weeks: "2-4" },
+      { step: "5", description: "Council assessment", estimated_weeks: "8-12" },
+      { step: "6", description: "Determination", estimated_weeks: "1-2" }
+    ]
+  };
+}
+
+// ── Open Project ──────────────────────────────────────────────────────────────
+function openProject(id) {
+  currentProjectId = id;
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+
+  document.getElementById('project-title').textContent = p.name;
+  document.getElementById('project-subtitle').textContent =
+    `${p.address || ''} \u00b7 ${p.council} \u00b7 ${p.zoning} \u00b7 ${p.project_type.replace(/_/g, ' ')}`;
+
+  showPage('project');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+
+  renderAssessment(DEMO_ASSESSMENTS[id]);
+  renderDocuments(id);
+}
+
+function runAssessment() {
+  showLoading('Running permit assessment...');
+  setTimeout(() => {
+    renderAssessment(DEMO_ASSESSMENTS[currentProjectId]);
+    hideLoading();
+    showProjectTab('assessment');
+  }, 1200);
+}
+
+function renderAssessment(a) {
+  if (!a) return;
+  const isDA = a.recommended_pathway === 'DA';
+  document.getElementById('assessment-results').innerHTML = `
+    <div class="card p-6 mb-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-sm text-gray-500 mb-1">Recommended Pathway</div>
+          <div class="text-3xl font-bold ${isDA ? 'text-blue-600' : 'text-green-600'}">${a.recommended_pathway}</div>
+          <div class="text-sm text-gray-600 mt-1">${isDA ? 'Development Application' : 'Complying Development Certificate'}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-sm text-gray-500 mb-1">Estimated Assessment Time</div>
+          <div class="text-3xl font-bold text-gray-800">${a.estimated_days} <span class="text-lg font-normal text-gray-500">days</span></div>
+          ${a.council_processing_p80 ? `<div class="text-xs text-gray-400">80th percentile: ${a.council_processing_p80} days</div>` : ''}
+        </div>
+        <div class="text-right">
+          <div class="text-sm text-gray-500 mb-1">Permits Required</div>
+          <div class="text-3xl font-bold text-gray-800">${a.required_permits.length}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-6 mb-4">
+      <h3 class="font-semibold text-gray-800 mb-4">Required Permits</h3>
+      <div class="grid gap-3">
+        ${a.required_permits.map(p => `
+          <div class="permit-card">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="font-semibold text-gray-800">${esc(p.type)}</span>
+                <span class="text-gray-400 mx-2">&mdash;</span>
+                <span class="text-gray-600">${esc(p.description)}</span>
+              </div>
+              <span class="badge badge-blue">${esc(p.authority)}</span>
+            </div>
+            ${p.legislation ? `<div class="text-xs text-gray-400 mt-1">${esc(p.legislation)}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    ${a.risk_flags && a.risk_flags.length > 0 ? `
+      <div class="card p-6 mb-4">
+        <h3 class="font-semibold text-gray-800 mb-4">Risk Flags</h3>
+        ${a.risk_flags.map(r => `
+          <div class="risk-flag risk-${r.severity}">
+            <div class="font-semibold text-sm">${esc(r.category)}</div>
+            <div class="text-sm">${esc(r.description)}</div>
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    ${a.conditional_permits && a.conditional_permits.length > 0 ? `
+      <div class="card p-6 mb-4">
+        <h3 class="font-semibold text-gray-800 mb-4">Conditional / Not Required</h3>
+        ${a.conditional_permits.map(c => `
+          <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg mb-2">
+            <span class="badge badge-gray">${esc(c.type)}</span>
+            <span class="text-sm text-gray-600">${esc(c.note)}</span>
+            ${c.reason ? `<span class="text-xs text-gray-400">&mdash; ${esc(c.reason)}</span>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    <div class="card p-6 mb-4">
+      <div class="flex items-center space-x-4">
+        <div class="text-3xl">${a.cdc_eligibility.eligible ? '&#9989;' : '&#10060;'}</div>
+        <div>
+          <div class="font-semibold text-gray-800">CDC Eligibility: ${a.cdc_eligibility.eligible ? 'Eligible' : 'Not Eligible'}</div>
+          <div class="text-sm text-gray-600">${esc(a.cdc_eligibility.reason)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+      <strong>Disclaimer:</strong> This assessment is AI-generated guidance based on publicly available NSW planning legislation and Council policies. It is not legal or planning advice. Always verify with your Council and engage a registered town planner before lodging.
+    </div>
+  `;
+
+  // Timeline
+  if (a.timeline && a.timeline.length > 0) {
+    document.getElementById('timeline-content').innerHTML = `
+      <h3 class="font-semibold text-gray-800 mb-6">Indicative Timeline — ${a.recommended_pathway} Pathway</h3>
+      <div class="ml-2">
+        ${a.timeline.map(t => `
+          <div class="timeline-step">
+            <div class="timeline-dot"></div>
+            <div class="font-medium text-gray-800">${esc(t.description)}</div>
+            <div class="text-sm text-blue-600 font-medium">${esc(t.estimated_weeks)} weeks</div>
+            ${t.notes ? `<div class="text-xs text-gray-400 mt-1">${esc(t.notes)}</div>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  showProjectTab('assessment');
+}
+
+// ── Documents ─────────────────────────────────────────────────────────────────
+function renderDocuments(projectId) {
+  const docs = DEMO_DOCUMENTS[projectId] || [];
+  const icons = { SEE: '&#128221;', cover_letter: '&#9993;', basix_checklist: '&#9889;', lodgement_checklist: '&#9745;' };
+  const labels = { SEE: 'Statement of Environmental Effects', cover_letter: 'DA Cover Letter', basix_checklist: 'BASIX Pre-Check', lodgement_checklist: 'Lodgement Checklist' };
+
+  document.getElementById('docs-list').innerHTML = docs.map(d => `
+    <div class="card p-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <span class="text-2xl">${icons[d.doc_type] || '&#128196;'}</span>
+          <div>
+            <div class="font-semibold text-gray-800">${labels[d.doc_type] || d.doc_type}</div>
+            <div class="text-xs text-gray-400">Version ${d.version} &middot; ${new Date(d.generated_at).toLocaleDateString()}</div>
+          </div>
+        </div>
+        <div class="flex space-x-2">
+          <button onclick="previewDoc('${d.doc_type}')" class="btn btn-secondary btn-sm">Preview</button>
+        </div>
+      </div>
+      <div id="preview-${d.doc_type}" style="display:none" class="mt-4 doc-preview"></div>
+    </div>
+  `).join('');
+}
+
+function previewDoc(docType) {
+  const el = document.getElementById(`preview-${docType}`);
+  if (el.style.display === 'none') {
+    el.style.display = 'block';
+    el.innerHTML = DOC_PREVIEWS[docType] || '<p class="text-gray-500">Preview not available for this document type. In the full version, documents are generated by the AI and downloadable as DOCX files.</p>';
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function generateDocs() {
+  showLoading('Generating documents with AI... This may take 1-2 minutes');
+  setTimeout(() => {
+    if (currentProjectId && !DEMO_DOCUMENTS[currentProjectId]) {
+      DEMO_DOCUMENTS[currentProjectId] = [
+        { id: 200, doc_type: "SEE", version: 1, generated_at: new Date().toISOString() },
+        { id: 201, doc_type: "cover_letter", version: 1, generated_at: new Date().toISOString() },
+        { id: 202, doc_type: "basix_checklist", version: 1, generated_at: new Date().toISOString() },
+        { id: 203, doc_type: "lodgement_checklist", version: 1, generated_at: new Date().toISOString() }
+      ];
+    }
+    renderDocuments(currentProjectId);
+    hideLoading();
+    showProjectTab('documents');
+  }, 2000);
+}
+
+// ── Monitoring ────────────────────────────────────────────────────────────────
+function renderMonitoring() {
+  const daily = MONITOR_TARGETS.filter(t => t.schedule === 'daily').length;
+  const weekly = MONITOR_TARGETS.filter(t => t.schedule === 'weekly').length;
+
+  document.getElementById('monitor-status').innerHTML = `
+    <div class="grid grid-cols-3 gap-6 text-center">
+      <div>
+        <div class="text-3xl font-bold text-blue-600">${MONITOR_TARGETS.length}</div>
+        <div class="text-sm text-gray-500 mt-1">Sources Monitored</div>
+      </div>
+      <div>
+        <div class="text-3xl font-bold text-green-600">${daily}</div>
+        <div class="text-sm text-gray-500 mt-1">Daily Checks</div>
+      </div>
+      <div>
+        <div class="text-3xl font-bold text-amber-600">${weekly}</div>
+        <div class="text-sm text-gray-500 mt-1">Weekly Checks</div>
+      </div>
+    </div>
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-2">
+      ${MONITOR_TARGETS.map(t => `
+        <div class="flex items-center space-x-2 text-sm p-2 rounded bg-gray-50">
+          <span class="badge ${t.priority === 'critical' ? 'badge-red' : 'badge-amber'}">${t.priority}</span>
+          <span class="text-gray-700">${esc(t.name)}</span>
+          <span class="text-gray-400 text-xs">(${t.schedule})</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  document.getElementById('monitor-changes').innerHTML = DEMO_CHANGES.map(c => `
+    <div class="border-l-4 border-blue-400 pl-4 py-3 mb-3">
+      <div class="font-semibold text-gray-800">${esc(c.source_name)}</div>
+      <div class="text-sm text-gray-600 mt-1">${esc(c.summary)}</div>
+      <div class="flex items-center space-x-3 mt-2 text-xs text-gray-400">
+        <span>${new Date(c.detected_at).toLocaleString()}</span>
+        ${c.council_name ? `<span class="badge badge-blue">${esc(c.council_name)}</span>` : ''}
+        ${(c.affected_permit_types || []).map(t => `<span class="badge badge-gray">${esc(t)}</span>`).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function simulateMonitorCheck() {
+  showLoading('Scanning NSW government sites for changes...');
+  setTimeout(() => {
+    hideLoading();
+    renderMonitoring();
+    alert('Checked 9 sources. 3 changes detected. 0 errors.');
+  }, 2000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderDashboard();
+</script>
+</body>
+</html>
